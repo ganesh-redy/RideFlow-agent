@@ -12,25 +12,27 @@ df=pd.read_csv("data/rides.csv")
 print(df.head())
 # split the x data nd y data
 
-features =[
+features = [
     "distance_km",
     "fare_amount",
     "pickup_distance_km",
-    "estimated_duration_min"
+    "estimated_duration_min",
+    "pickup_hour",
+    "pickup_day_of_week",
+    "pickup_latitude",
+    "pickup_longitude",
 ]
 
-x_numerical_data=df[features]
-print(x_numerical_data)
+x_numerical_data = df[features]
 
-# here we can send the str ti ml model so we need split convert the vechile_ty bike = 0 auto = 1
+vehicle = pd.get_dummies(
+    df["vehicle_type"],
+    drop_first=True,
+    dtype=int
+)
 
-vehicle=pd.get_dummies(df["vehicle_type"], drop_first=True)
-print(vehicle)
-# comind the  x_numerical_data and vechicle
-#X = pd.concat(x_numerical_data,vehicle)
 X = pd.concat([x_numerical_data, vehicle], axis=1)
-
-Y =  df["accepted"]
+Y = df["accepted"]
 print(Y)
 
 # Split data: 80% training, 20% testing
