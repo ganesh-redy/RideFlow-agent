@@ -153,3 +153,121 @@ Both `/rides/predict` and `/rides/book` returned successful responses.
 Continue with duplicate booking protection testing, followed by booking status retrieval using booking ID.
 
 **Development milestone:** Successfully implemented the ride prediction and simulated booking workflow using FastAPI and Random Forest.
+
+
+# RideFlow AI – Development Documentation
+
+**Date:** 8 November 2026  
+**Next development session:** 9 November 2026
+
+## 1. Project Objective
+
+RideFlow AI is a ride intelligence prototype that predicts ride acceptance probability and recommends a better pickup time to passengers.
+
+The current focus is Future Ride Planning.
+
+## 2. Current Technology Stack
+
+- Python 3.14
+- FastAPI
+- LangGraph
+- Google Gemini (`gemini-3.5-flash-lite`)
+- Scikit-learn
+- Synthetic ride and driver data
+- Google Maps Platform (future integration)
+- PostgreSQL (planned)
+- GKE (planned deployment)
+
+## 3. Current Architecture
+
+FastAPI `/rides/future`
+→ Original ML prediction
+→ LangGraph agent
+→ Receive ride request
+→ Generate alternative predictions
+→ Compare predictions
+→ Generate recommendation
+→ Return result to FastAPI
+
+## 4. LangGraph Nodes
+
+### Node 1: receive_ride_request
+- Receives passenger ride details.
+- Normalizes pickup datetime to IST.
+
+### Node 2: generate_predictions
+- Generates four alternative pickup times.
+- Uses `simulate_drivers()` to calculate acceptance probabilities.
+- Returns alternative predictions.
+
+Current offsets:
+- 60 minutes before
+- 30 minutes before
+- 30 minutes after
+- 45 minutes after
+
+### Node 3: compare_predictions
+- Combines original prediction and alternatives.
+- Uses Gemini through `llm.invoke()` for comparison analysis.
+- Uses Python to select the highest probability.
+- Prefers the original requested time when probabilities are equal.
+
+### Node 4: generate_recommendation
+- Uses Gemini through `llm.invoke()`.
+- Generates one friendly recommendation.
+- Does not automatically book a ride.
+
+## 5. Current Development Status
+
+Completed:
+- ML prediction API.
+- Driver simulation.
+- Future ride API endpoint.
+- LangGraph workflow with four nodes.
+- Gemini integration.
+- Alternative pickup-time prediction.
+- FastAPI-to-LangGraph state passing.
+
+Pending:
+- Finalize `FutureRideState`.
+- Verify original probability is passed into LangGraph.
+- Complete Gemini comparison node.
+- Remove duplicate Gemini invocation.
+- Test original-time tie-breaking.
+- Verify complete API response.
+- Test error handling.
+
+## 6. Tomorrow's Plan – 9 November
+
+### Morning: 7:30–8:10 AM
+1. Review LangGraph state.
+2. Understand comparison node.
+3. Implement Gemini comparison.
+4. Test probability selection and tie-breaking.
+
+### Morning: 10:30–11:30 AM
+1. Test all four nodes.
+2. Run complete graph.
+3. Integrate output with FastAPI.
+4. Test `/rides/future` using curl.
+5. Review terminal output and API response.
+
+## 7. Important Business Rules
+
+1. Original pickup time must be included in the comparison.
+2. Four alternatives must be compared with the original.
+3. Highest probability wins.
+4. If probabilities are equal, prefer the original requested time.
+5. Past pickup times must not be recommended.
+6. Gemini must not invent or modify probabilities.
+7. Future ride planning must not trigger `/rides/book`.
+
+## 8. Development Approach
+
+- Work one step at a time.
+- Preserve the existing project structure.
+- Test the agent independently before adding more API functionality.
+- Review terminal output before proceeding.
+- Avoid unnecessary files and architectural changes.
+
+**Current milestone:** Complete and validate the Future Ride Planning Agent.
