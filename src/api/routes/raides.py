@@ -2,18 +2,19 @@
 from fastapi import APIRouter, HTTPException
 from typing import Literal
 from pydantic import BaseModel, Field
-import uuid, time
+import uuid, time,random
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from src.agents.future_ride_agent import agent_graph
 from src.ml.driver_simulation import simulate_drivers
+from src.services.places_service import get_route_coordinates
 
 router = APIRouter(prefix="/rides", tags=["rides"])
 
 prediction_store = {}
 booking_store = {}
-prediction_store_future = {}
+
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -50,8 +51,8 @@ class RidePredictionRequest_future(BaseModel):
 
     fare_amount: float = Field(gt=0)
     
-    # Matches valid 24-hour formats from 00:00 to 23:59
-    book_time: str = Field(pattern=r"^(0?[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$")
+    
+    pickup_datetime: datetime
 
     estimated_duration_min: float = Field(gt=0)
 
@@ -74,13 +75,36 @@ def get_rides():
 def future_time_predict(request: RidePredictionRequest_future):
     # 1. Parse string using datetime to easily get .hour, .minute, and .weekday()
     # Using datetime.now() ensures correct current year/month/day rules
-    today = datetime.now()
-    try:
-        parsed_time = datetime.strptime(request.book_time, "%H:%M")
-        pickup_dt = parsed_time.replace(year=today.year, month=today.month, day=today.day)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid time format. Use HH:MM")
+     # 1. Get current time in Indian Standard Time
+    current_time = datetime.now(IST)
 
+    # 2. Read selected pickup datetime
+    pickup_dt = request.pickup_datetime
+
+    # 3. Validate timezone
+    if pickup_dt.tzinfo is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Pickup datetime must include timezone information."
+        )
+
+    # 4. Convert pickup time to IST
+    pickup_dt = pickup_dt.astimezone(IST)
+
+    # 5. Validate future pickup time
+    time_difference = pickup_dt - current_time
+
+    if time_difference.total_seconds() <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Pickup time must be in the future."
+        )
+
+    if time_difference > timedelta(hours=24):
+        raise HTTPException(
+            status_code=400,
+            detail="Future ride prediction is available only within the next 24 hours."
+        )
     # 2. Dump Pydantic details to a dictionary 
     ride_details = request.model_dump()
     
@@ -182,7 +206,7 @@ def predict_ride(request: RidePredictionRequest):
 
         prediction_id = str(uuid.uuid4())
 
-        prediction_store_future[prediction_id] = {
+        prediction_store[prediction_id] = {
             "ride_details": ride_details,
             "simulation_result": result,
             "time": datetime.now(IST)
@@ -287,6 +311,104 @@ def cleanup_expired_predictions():
 
         if now > expiry_time:
             prediction_store.pop(prediction_id)
+
+
+
+# fare calution, take the from amnd to details then pass the Places API → Coordinates
+
+# Routes API → Distance and duration
+
+# Fare calculation → Estimated fare and 
+
+class Estimation(BaseModel):
+    origin: str
+    destination: str
+    vehicle_type: Literal["bike", "auto"]
+    pickup_datetime: datetime
+    ride_type: Literal["normal", "future"] = "normal"
+
+
+@router.post("/estimate")
+def estimate(request: Estimation):
+
+    try:
+        # 1. Calculate route using Google APIs
+        result = get_route_coordinates(
+            from_place=request.origin,
+            to_place=request.destination
+        )
+
+        origin_details = result["origin_details"]
+        destination_details = result["dest_details"]
+
+        origin = origin_details["name"]
+        dest = destination_details["name"]
+
+        distance_km = result["distance_km"]
+        duration_minutes = result["duration_minutes"]
+        encoded_polyline = result["encoded_polyline"]
+
+        # 2. Calculate fare using existing formula
+        fare = round(30 + distance_km * random.uniform(8, 15), 2)
+
+        # 3. Prepare common ride details
+        ride_details = {
+            "from_location": origin,
+            "to_location": dest,
+            "distance_km": distance_km,
+            "fare_amount": fare,
+            "estimated_duration_min": duration_minutes,
+            "vehicle_type": request.vehicle_type,
+            "pickup_latitude": origin_details["latitude"],
+            "pickup_longitude": origin_details["longitude"]
+        }
+
+        # 4. Select prediction flow
+        if request.ride_type == "normal":
+
+            prediction_request = RidePredictionRequest(
+                **ride_details,
+                pickup_datetime=request.pickup_datetime
+            )
+
+            prediction_result = predict_ride(prediction_request)
+
+        else:
+
+            future_request = RidePredictionRequest_future(
+                **ride_details,
+                pickup_datetime=request.pickup_datetime
+            )
+
+            prediction_result = future_time_predict(future_request)
+
+        # 5. Return common estimation response
+        return {
+            "success": True,
+            "ride_type": request.ride_type,
+            "ride_details": {
+                "pickup": origin,
+                "destination": dest,
+                "pickup_address": origin_details["address"],
+                "destination_address": destination_details["address"],
+                "pickup_latitude": origin_details["latitude"],
+                "pickup_longitude": origin_details["longitude"],
+                "destination_latitude": destination_details["latitude"],
+                "destination_longitude": destination_details["longitude"],
+                "distance_km": distance_km,
+                "duration_minutes": duration_minutes,
+                "fare_amount": fare,
+                "encoded_polyline": encoded_polyline
+            },
+            "prediction": prediction_result
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 
 

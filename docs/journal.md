@@ -271,3 +271,148 @@ Pending:
 - Avoid unnecessary files and architectural changes.
 
 **Current milestone:** Complete and validate the Future Ride Planning Agent.
+
+
+
+
+Period: 15--16 November 2026
+Focus: Google Places API, Google Routes API, and the ride-estimation
+endpoint
+1. What we built
+We connected pickup/destination lookup with route calculation and
+exposed the result through FastAPI:
+
+POST /rides/estimate
+
+Example request:
+{
+  "origin": "Madhapur, Hyderabad",
+  "destination": "Gachibowli, Hyderabad"
+}
+The endpoint returns the ride details needed by the next prediction
+step.
+2. Remember the flow
+Places finds → Routes calculates → Service combines → Estimate returns
+→ Predict decides.
+1. Places API -- Find: Autocomplete resolves a place name to a
+   Place ID. Place Details retrieves its name, formatted address,
+   latitude, and longitude.
+2. Routes API -- Calculate: compute_route() receives pickup and
+   destination coordinates and returns distance, estimated duration,
+   and encoded polyline.
+3. Service -- Combine: get_route_coordinates() calls the Places
+   functions, passes their coordinates to compute_route(), and
+   returns both place and route details.
+4. Estimate -- Return: /rides/estimate calls
+   get_route_coordinates() once, calculates the prototype fare, and
+   returns the complete ride details.
+5. Predict -- Decide: The next stage will map the estimate result
+   to the existing /rides/predict request.
+3. Function responsibilities
+  Function / endpoint                 Responsibility
+  autocomplete_place()              Gets a Place ID from a place name
+
+  get_place_details()               Gets name, address, latitude,
+longitude
+
+  compute_route()                   Gets distance, duration, encoded
+polyline
+
+  get_route_coordinates()           Orchestrates Places + Routes and
+combines their results
+POST /rides/estimate              Builds and returns the complete
+ride estimate
+Important: compute_route() is called inside
+get_route_coordinates(). The /estimate endpoint should not call
+compute_route() a second time.
+4. Combined service result
+get_route_coordinates() needs to return this structure:
+return {
+    "origin_details": origin_details,
+    "dest_details": destination_details,
+    "distance_km": route_result["distance_km"],
+    "duration_minutes": route_result["duration_minutes"],
+    "encoded_polyline": route_result["encoded_polyline"]
+}
+The endpoint reads these exact keys. If the service does not return
+distance_km, Python raises a KeyError.
+5. Fare calculation
+We retained the existing prototype formula:
+fare = round(30 + distance_km * random.uniform(8, 15), 2)
+This is a synthetic estimate for the prototype, not an official Rapido
+fare. The amount can vary between requests because random.uniform()
+generates a new per-kilometre rate.
+6. Successful test
+Request tested:
+curl -X POST \
+  'http://127.0.0.1:8000/rides/estimate' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "origin": "Madhapur, Hyderabad",
+    "destination": "Gachibowli, Hyderabad"
+  }'
+Successful response values:
+
+  Field                               Test result
+  Pickup                                 Madhapur
+Destination                          Gachibowli
+Distance                                8.08 km
+Duration                          25.02 minutes
+Fare                                    ₹144.81
+Pickup latitude                      17.4485835
+Pickup longitude                     78.3908035
+Destination latitude                 17.4400802
+Destination longitude                78.3489168
+Encoded polyline          Returned successfully
+
+The response also included formatted addresses and the encoded polyline.
+7. Error encountered and fix
+The endpoint initially returned:
+{"detail": "'distance_km'"}
+This was a Python KeyError: the endpoint tried to read
+result["distance_km"], but the service initially returned only
+origin_details and dest_details.
+
+Fix: Include distance_km, duration_minutes, and
+encoded_polyline from the Routes API result in the dictionary returned
+by get_route_coordinates().
+8. Details returned by /rides/estimate
+The ride_details object contains:
+- pickup and destination
+- pickup_address and destination_address
+- pickup_latitude and pickup_longitude
+- destination_latitude and destination_longitude
+- distance_km
+- duration_minutes
+- fare_amount
+- encoded_polyline
+These fields will support the next stage: sending the appropriate values
+to /rides/predict.
+9. Next task
+Connect /rides/estimate to the existing /rides/predict flow.
+
+  Estimate response    Predict request
+  pickup             from_location
+destination        to_location
+distance_km        distance_km
+fare_amount        fare_amount
+duration_minutes   estimated_duration_min
+pickup_latitude    pickup_latitude
+pickup_longitude   pickup_longitude
+
+The prediction request also requires vehicle_type and
+pickup_datetime, which must be supplied separately.
+
+Do not change the existing ML model or driver-simulation logic for this
+integration. First inspect the current prediction request schema, then
+map the estimate response to it.
+10. Quick revision -- explain it from memory
+Try to say these four sentences without looking:
+1. Places API finds the place and gives its coordinates.
+2. Routes API uses the coordinates to calculate distance, duration, and
+   polyline.
+3. get_route_coordinates() combines place details and route details.
+4. /rides/estimate calculates the prototype fare and returns complete
+   ride details for /rides/predict.
+If you can explain these four steps, you understand the work completed
+in this session.

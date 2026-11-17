@@ -1,0 +1,238 @@
+
+import os
+import requests
+
+from dotenv import load_dotenv
+from pathlib import Path
+from src.services.maps_service import compute_route 
+
+
+
+# Load .env from project root
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
+
+MAPS_API_KEY = os.getenv("MAPS_API_KEY")
+
+
+ROUTES_API_URL_placeid ="https://places.googleapis.com/v1/places:autocomplete"
+
+def autocomplete_place(place: str):
+    """ fetch the place id by user given place """
+
+    
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+
+    # HTTP headers
+    headers = {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": MAPS_API_KEY,
+    }
+    payload = {
+            "input": place ,
+            "includedRegionCodes": ["in"],
+            "languageCode": "en"
+        }
+
+    # Send request to Google Routes API
+    response = requests.post(
+        ROUTES_API_URL_placeid,
+        headers=headers,
+        json=payload,
+        timeout=30.0
+    )
+    data = response.json()
+
+
+    suggestions = data.get("suggestions", [])
+
+    if not suggestions:
+        raise ValueError(f"No matching place found: {place}")
+
+    prediction = suggestions[0].get("placePrediction")
+    print(data)
+       
+
+        
+    return data["suggestions"][0]["placePrediction"]["placeId"]
+
+
+
+def get_place_details(placeid: str):
+    """ It will take the place id and get the output put """
+
+
+    if not MAPS_API_KEY:
+            raise ValueError("MAPS_API_KEY is missing from .env")
+    
+    if not placeid:
+        raise ValueError("Place ID cannot be empty")
+
+    places_details_url = (
+        f"https://places.googleapis.com/v1/places/{placeid}"
+    )
+
+    headers = {
+        "X-Goog-Api-Key": MAPS_API_KEY,
+        "X-Goog-FieldMask": (
+            "id,displayName,formattedAddress,location"
+        )
+    }
+
+    response = requests.get(
+        places_details_url,
+        headers=headers,
+        timeout=30.0
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    location = data.get("location", {})
+
+    latitude = location.get("latitude")
+    longitude = location.get("longitude")
+
+    if latitude is None or longitude is None:
+        raise ValueError(
+            f"Coordinates not found for Place ID: {placeid}"
+        )
+
+    return {
+        "place_id": data.get("id"),
+        "name": data.get("displayName", {}).get("text"),
+        "address": data.get("formattedAddress"),
+        "latitude": latitude,
+        "longitude": longitude
+    }
+
+def get_route_coordinates(from_place: str, to_place: str):
+    """Main function to process both origin and destination."""
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+    from_place_id= autocomplete_place(from_place)
+    to_place_id= autocomplete_place(to_place)
+    # Step 2: Get Coordinates
+    origin_details = get_place_details(from_place_id)
+    dest_details = get_place_details(to_place_id)
+    result= compute_route(origin=origin_details,destination=dest_details)
+    return {
+        "origin_details" : origin_details,
+        "dest_details" : dest_details,
+        "final": result,
+        "distance_km": result["distance_km"],
+        "duration_minutes": result["duration_minutes"],
+        "encoded_polyline": result["encoded_polyline"]
+    }
+
+
+
+def search_nearby_restaurants(latitude, longitude, radius=2000):
+    """Search for nearby restaurants using Google Places API (New)."""
+
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+
+    url = "https://places.googleapis.com/v1/places:searchNearby"
+
+    headers = {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": MAPS_API_KEY,
+        "X-Goog-FieldMask": (
+            "places.id,"
+            "places.displayName,"
+            "places.formattedAddress,"
+            "places.location,"
+            "places.rating,"
+            "places.userRatingCount,"
+            "places.types"
+        )
+    }
+
+    payload = {
+        "includedTypes": ["restaurant"],
+        "maxResultCount": 10,
+        "locationRestriction": {
+            "circle": {
+                "center": {
+                    "latitude": latitude,
+                    "longitude": longitude
+                },
+                "radius": radius
+            }
+        }
+    }
+
+    response = requests.post(
+        url=url,
+        headers=headers,
+        json=payload,
+        timeout=30.0
+    )
+
+    # Check whether the API request succeeded
+    response.raise_for_status()
+
+    # Extract Google's JSON response
+    data = response.json()
+
+    # Extract the restaurant list
+    restaurants = data.get("places", [])
+
+    return {
+        "total_restaurants": len(restaurants),
+        "restaurants": restaurants
+    }
+def filter_restaurants_by_rating(latitude, longitude):
+    result = search_nearby_restaurants(latitude, longitude)
+
+    filtered = []
+
+    for restaurant in result["restaurants"]:
+        rating = restaurant.get("rating")
+
+        if rating is not None and rating >= 3.5:
+            filtered.append(restaurant)
+
+    return {
+        "total_restaurants": len(filtered),
+        "restaurants": filtered
+    }
+
+
+def filter_restaurants_by_rating(restaurants):
+    """Keep restaurants with a rating of 3.5 or higher."""
+
+    filtered_restaurants = []
+
+    for restaurant in restaurants:
+        rating = restaurant.get("rating")
+
+        if rating is not None and rating >= 3.5:
+            filtered_restaurants.append(restaurant)
+
+    return {
+        "total_restaurants": len(filtered_restaurants),
+        "restaurants": filtered_restaurants
+    }
+
+
+def get_filtered_nearby_restaurants(latitude, longitude, radius=2000):
+    """Search nearby restaurants and apply rating filtering."""
+
+    # Step 1: Search nearby restaurants
+    search_result = search_nearby_restaurants(
+        latitude=latitude,
+        longitude=longitude,
+        radius=radius
+    )
+
+    # Step 2: Extract restaurant list
+    restaurants = search_result["restaurants"]
+
+    # Step 3: Filter restaurants by rating
+    filtered_result = filter_restaurants_by_rating(restaurants)
+
+    return filtered_result
