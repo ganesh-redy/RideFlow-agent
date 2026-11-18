@@ -69,14 +69,18 @@ def find_restaurant_in_indiarestros(restaurant):
     if not name or not location:
         return []
 
+    # params = {
+    #     "q": name,
+    #     "lat": location.get("latitude"),
+    #     "lon": location.get("longitude"),
+    #     "radius_m": 1000,
+    #     "limit": 5
+    # }
     params = {
-        "q": name,
-        "lat": location.get("latitude"),
-        "lon": location.get("longitude"),
-        "radius_m": 1000,
-        "limit": 5
-    }
-
+    "q": name.split("-")[0].strip(),
+    "city": "hyderabad",
+    "limit": 10
+}
     response = requests.get(
         f"{BASE_URL}/restaurants",
         params=params,
@@ -88,7 +92,37 @@ def find_restaurant_in_indiarestros(restaurant):
     return response.json().get("results", [])
 
 
-def get_food_recommendations(restaurant_id):
+def get_food_recommendations(restaurant):
+    # If an IndiaRestros ID is provided, use it directly.
+    if isinstance(restaurant, str):
+        restaurant_id = restaurant
+
+    else:
+        # Search IndiaRestros using the Google Places record.
+        results = find_restaurant_in_indiarestros(restaurant)
+
+        if not results:
+            return []
+
+        google_name = restaurant.get("displayName", {}).get("text", "")
+        search_name = google_name.split("-")[0].strip().lower()
+
+        google_location = restaurant.get("location", {})
+
+        matched = min(
+            results,
+            key=lambda r: (
+                (r.get("lat", 0) - google_location.get("latitude", 0)) ** 2
+                + (r.get("lon", 0) - google_location.get("longitude", 0)) ** 2
+            )
+        )
+
+        if not matched:
+            return []
+
+        restaurant_id = matched["id"]
+
+    # Fetch menu using the IndiaRestros ID.
     menu = get_restaurant_menu(restaurant_id)
     items = extract_menu_items(menu)
 
