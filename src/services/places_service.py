@@ -108,6 +108,64 @@ def get_place_details(placeid: str):
         "longitude": longitude
     }
 
+
+
+def get_place_reviews(place_id: str):
+    """Fetch customer reviews for a restaurant using Google Places API."""
+
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+
+    if not place_id:
+        raise ValueError("Place ID cannot be empty")
+
+    url = f"https://places.googleapis.com/v1/places/{place_id}"
+
+    headers = {
+        "X-Goog-Api-Key": MAPS_API_KEY,
+        "X-Goog-FieldMask": (
+            "id,"
+            "displayName,"
+            "rating,"
+            "userRatingCount,"
+            "reviews"
+        )
+    }
+
+    response = requests.get(
+        url,
+        headers=headers,
+        timeout=30
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    reviews = []
+
+    for review in data.get("reviews", []):
+
+        text_data = review.get("text", {})
+
+        reviews.append({
+            "rating": review.get("rating"),
+            "review_text": text_data.get("text"),
+            "author": review.get("authorAttribution", {}).get(
+                "displayName"
+            ),
+            "publish_time": review.get("publishTime")
+        })
+
+    return {
+        "place_id": data.get("id"),
+        "restaurant_name": data.get("displayName", {}).get("text"),
+        "restaurant_rating": data.get("rating"),
+        "total_reviews": data.get("userRatingCount"),
+        "reviews": reviews
+    }
+
+
 def get_route_coordinates(from_place: str, to_place: str):
     """Main function to process both origin and destination."""
     if not MAPS_API_KEY:
@@ -147,7 +205,8 @@ def search_nearby_restaurants(latitude, longitude, radius=2000):
             "places.location,"
             "places.rating,"
             "places.userRatingCount,"
-            "places.types"
+            "places.types,"
+            "places.googleMapsUri"
         )
     }
 
@@ -185,21 +244,21 @@ def search_nearby_restaurants(latitude, longitude, radius=2000):
         "total_restaurants": len(restaurants),
         "restaurants": restaurants
     }
-def filter_restaurants_by_rating(latitude, longitude):
-    result = search_nearby_restaurants(latitude, longitude)
+# def filter_restaurants_by_rating(latitude, longitude):
+#     result = search_nearby_restaurants(latitude, longitude)
 
-    filtered = []
+#     filtered = []
 
-    for restaurant in result["restaurants"]:
-        rating = restaurant.get("rating")
+#     for restaurant in result["restaurants"]:
+#         rating = restaurant.get("rating")
 
-        if rating is not None and rating >= 3.5:
-            filtered.append(restaurant)
+#         if rating is not None and rating >= 3.5:
+#             filtered.append(restaurant)
 
-    return {
-        "total_restaurants": len(filtered),
-        "restaurants": filtered
-    }
+#     return {
+#         "total_restaurants": len(filtered),
+#         "restaurants": filtered
+#     }
 
 
 def filter_restaurants_by_rating(restaurants):

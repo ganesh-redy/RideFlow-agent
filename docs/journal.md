@@ -416,3 +416,81 @@ Try to say these four sentences without looking:
    ride details for /rides/predict.
 If you can explain these four steps, you understand the work completed
 in this session.
+
+
+RideFlow AI --- Development Journal
+Session date: 20 November 2026
+Focus: GPS-based food discovery trigger
+Work completed
+1. Reviewed src/food_discovery/route_utils.py.
+2. Confirmed FoodDiscoveryTracker already defaults to
+   interval_km=2.0; no interval edit was required.
+3. Confirmed separately created trackers receive different UUID session
+   IDs.
+4. Ran python -m src.food_discovery.test_tracker.
+5. Tested coordinates (17.4933, 78.3965) and (17.5113, 78.3965)
+   with 10 m accuracy.
+6. The second update calculated 2.002 km and returned
+   search_due=True; remaining distance was 0.002 km.
+Current tracker behaviour
+- Ignores updates with GPS accuracy greater than 50 metres.
+- Records the first valid coordinate.
+- Calculates Haversine distance between consecutive accepted
+  coordinates.
+- Accumulates distance and triggers when it reaches 2 km.
+- Maintains a unique session ID per tracker.
+Known limitation
+The current code subtracts only one interval per GPS update. If one
+update crosses multiple 2 km intervals (for example, a 4.5 km jump), it
+returns only one trigger and leaves 2.5 km accumulated. This was
+identified but not changed. We must address and test large GPS jumps
+before live use.
+Not completed in this session
+- GPS endpoint is not connected to the LangGraph food agent.
+- Browser GPS integration is pending.
+- React ride/food UI is not built.
+- Full end-to-end ride-to-food test is pending.
+Next session --- immediate task
+Inspect src/api/routes/food.py before editing.
+1. Review the existing /food/track-location endpoint and tracker
+   session storage.
+2. Invoke the existing LangGraph food agent only when
+   update_location() returns search_due=True.
+3. Pass the latest latitude and longitude to the food agent.
+4. Return recommendations with tracker status.
+5. Handle agent failures without losing the tracker session.
+6. Prevent duplicate/overlapping agent invocations for one ride.
+7. Test with simulated GPS updates before connecting browser GPS.
+Step-by-step remaining roadmap
+Phase A --- GPS-to-agent backend
+- [ ] Inspect src/api/routes/food.py.
+- [ ] Connect the 2 km trigger to the food agent.
+- [ ] Pass current GPS coordinates to the agent.
+- [ ] Return recommendations from the endpoint.
+- [ ] Handle errors and duplicate invocations.
+- [ ] Test approximately 2 km, 4 km, 6 km, and 8 km triggers.
+- [ ] Test poor accuracy and large GPS jumps.
+- [ ] Add ride-stop/session cleanup.
+Phase B --- Validate food results
+- [ ] Validate Gemini output as structured JSON.
+- [ ] Check dish names and prices against actual menu data.
+- [ ] Check review evidence against retrieved review text.
+- [ ] Keep restaurant ratings distinct from dish ratings.
+- [ ] Clearly label menu-verified, review-mentioned, and unverified
+  suggestions.
+Phase C --- React UI
+- [ ] Display pickup, destination, route, and current location on
+  Google Maps.
+- [ ] Send browser GPS updates to FastAPI.
+- [ ] Show distance travelled and progress to the next 2 km trigger.
+- [ ] Display food recommendations and source-backed prices/links.
+Phase D --- End-to-end and deployment
+- [ ] Test browser GPS → FastAPI → tracker → LangGraph → UI.
+- [ ] Test ride start, repeated discovery, and ride stop.
+- [ ] Review logging, API-key handling, rate limits, and errors.
+- [ ] Deploy to the GCP VM after local end-to-end validation.
+Handoff: Last verified state is a passing 2.002 km simulated
+trigger. Next file to inspect is src/api/routes/food.py.
+
+Workflow: One step at a time: inspect, make one focused change,
+test, and review terminal output before continuing.

@@ -106,7 +106,7 @@ def calculate_distance_km(point1, point2):
 food_store_with_session_id={}
 class FoodDiscoveryTracker:
 
-    def __init__(self, interval_km=2.5):
+    def __init__(self, interval_km=2.0):
         self.interval_km = interval_km
         self.last_location = None
         self.distance_since_search = 0.0
