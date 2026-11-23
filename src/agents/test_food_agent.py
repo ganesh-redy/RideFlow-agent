@@ -81,6 +81,9 @@ print("\n========== GEMINI RECOMMENDATIONS ==========")
 
 recommendations = result.get("recommendations")
 
+recommendations = result.get("recommendations")
+
+print("Type:", type(recommendations))
 print("Recommendations:", recommendations)
 
 print("\n========== TEST COMPLETED ==========")

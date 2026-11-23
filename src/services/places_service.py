@@ -295,3 +295,94 @@ def get_filtered_nearby_restaurants(latitude, longitude, radius=2000):
     filtered_result = filter_restaurants_by_rating(restaurants)
 
     return filtered_result
+
+
+
+def reverse_geocode(latitude: float, longitude: float):
+    """Convert GPS coordinates into a readable address."""
+
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+
+    url = "https://maps.googleapis.com/maps/api/geocode/json"
+
+    params = {
+        "latlng": f"{latitude},{longitude}",
+        "key": MAPS_API_KEY,
+    }
+
+    response = requests.get(url, params=params, timeout=30)
+    response.raise_for_status()
+
+    data = response.json()
+
+    if data.get("status") != "OK":
+        raise ValueError(
+            data.get("error_message", data.get("status", "Geocoding failed"))
+        )
+
+    return {
+        "formatted_address": data["results"][0]["formatted_address"],
+        "latitude": latitude,
+        "longitude": longitude,
+    }
+
+
+
+def search_place_suggestions(query: str):
+    """Return Google Places autocomplete suggestions."""
+
+    if not MAPS_API_KEY:
+        raise ValueError("MAPS_API_KEY is missing from .env")
+
+    if not query or len(query.strip()) < 2:
+        return []
+
+    headers = {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": MAPS_API_KEY,
+        "X-Goog-FieldMask": (
+            "suggestions.placePrediction.placeId,"
+            "suggestions.placePrediction.text.text,"
+            "suggestions.placePrediction.structuredFormat.mainText.text,"
+            "suggestions.placePrediction.structuredFormat.secondaryText.text"
+        ),
+    }
+
+    payload = {
+        "input": query.strip(),
+        "includedRegionCodes": ["in"],
+        "languageCode": "en",
+    }
+
+    response = requests.post(
+        "https://places.googleapis.com/v1/places:autocomplete",
+        headers=headers,
+        json=payload,
+        timeout=15,
+    )
+
+    response.raise_for_status()
+    data = response.json()
+
+    suggestions = []
+
+    for item in data.get("suggestions", []):
+        prediction = item.get("placePrediction")
+
+        if not prediction:
+            continue
+
+        suggestions.append({
+            "place_id": prediction.get("placeId"),
+            "description": prediction.get("text", {}).get("text", ""),
+            "main_text": prediction.get(
+                "structuredFormat", {}
+            ).get("mainText", {}).get("text", ""),
+            "secondary_text": prediction.get(
+                "structuredFormat", {}
+            ).get("secondaryText", {}).get("text", ""),
+        })
+
+    return suggestions
+

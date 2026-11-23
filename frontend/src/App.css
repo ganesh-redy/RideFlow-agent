@@ -1,0 +1,902 @@
+
+/* =========================================
+   RIDEFLOW AI - PREMIUM MOBILE DESIGN
+========================================= */
+
+:root {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #192b45;
+  background: #f2f6fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  --primary: #397cf6;
+  --primary-dark: #245ed1;
+  --navy: #172b49;
+  --cyan: #35b9d5;
+  --green: #19a77b;
+  --danger: #dc4949;
+  --muted: #8291a7;
+  --border: #e6edf6;
+  --surface: #ffffff;
+  --page: #f3f7fc;
+  --shadow: 0 8px 28px rgba(35, 65, 110, 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--page);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* =========================================
+   APP LAYOUT
+========================================= */
+
+.app {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding-bottom: 84px;
+  overflow-x: hidden;
+  color: var(--navy);
+  background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      rgba(211, 230, 255, 0.5),
+      transparent 40%
+    ),
+    #f5f8fd;
+  box-shadow: 0 0 45px rgba(32, 63, 105, 0.06);
+}
+
+.main-content {
+  padding: 25px 19px 30px;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 66px;
+  padding: 0 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(224, 233, 245, 0.8);
+  backdrop-filter: blur(18px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  color: var(--navy);
+}
+
+.brand strong {
+  color: var(--primary);
+}
+
+.brand-icon {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: white;
+  font-size: 18px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #398af7, #5369e9);
+  box-shadow: 0 5px 15px rgba(57, 124, 246, 0.25);
+}
+
+.profile-button {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #f7faff;
+  color: #526985;
+  font-size: 18px;
+}
+
+/* =========================================
+   TYPOGRAPHY
+========================================= */
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+}
+
+h1 {
+  margin: 0 0 9px;
+  color: var(--navy);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+h3 {
+  margin: 23px 0 12px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.subtitle {
+  margin: 0 0 23px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.info-text {
+  margin-top: 13px;
+  color: #91a0b5;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* =========================================
+   LOCATION CARD
+========================================= */
+
+.location-card {
+  position: relative;
+  padding: 18px;
+  border: 1px solid rgba(224, 234, 247, 0.9);
+  border-radius: 19px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.location-field {
+  position: relative;
+  width: 100%;
+}
+
+.location-card label,
+.location-field label {
+  display: block;
+  margin-bottom: 6px;
+  color: #8190a6;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.3px;
+}
+
+.location-card input {
+  width: 100%;
+  min-height: 29px;
+  padding: 5px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.location-card input::placeholder {
+  color: #a9b6c8;
+  font-weight: 400;
+}
+
+.location-card input:focus {
+  outline: none;
+}
+
+.location-card input[type="date"],
+.location-card input[type="time"] {
+  color-scheme: light;
+}
+
+.location-divider {
+  height: 1px;
+  margin: 13px 0;
+  background: #edf1f7;
+}
+
+/* =========================================
+   AUTOCOMPLETE
+========================================= */
+
+.suggestions-list {
+  position: relative;
+  z-index: 15;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 10px 25px rgba(30, 60, 100, 0.1);
+}
+
+.suggestion-item {
+  width: 100%;
+  padding: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  border-bottom: 1px solid #edf1f7;
+  background: white;
+  color: var(--navy);
+  text-align: left;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-item:active {
+  background: #f1f6ff;
+}
+
+.suggestion-item span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.suggestion-item strong {
+  font-size: 12px;
+}
+
+.suggestion-item small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.autocomplete-loading {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* =========================================
+   GPS BUTTON
+========================================= */
+
+.gps-button {
+  width: 100%;
+  margin-top: 11px;
+  padding: 11px 13px;
+  border: 1px solid #d9e8ff;
+  border-radius: 12px;
+  background: #f0f6ff;
+  color: #3375d5;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  transition: background 0.2s ease;
+}
+
+.gps-button:active {
+  background: #e3efff;
+}
+
+.gps-button:disabled {
+  opacity: 0.6;
+}
+
+.gps-error {
+  margin: 9px 0 0;
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   VEHICLE SELECTION
+========================================= */
+
+.vehicle-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vehicle-card {
+  min-height: 112px;
+  padding: 15px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #e5ebf4;
+  border-radius: 17px;
+  background: white;
+  color: var(--navy);
+  box-shadow: 0 5px 16px rgba(30, 60, 100, 0.04);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.vehicle-card:active {
+  transform: scale(0.98);
+}
+
+.vehicle-card.selected {
+  border: 1.5px solid #6ea4fb;
+  background: linear-gradient(145deg, #f0f6ff, #eaf2ff);
+  box-shadow: 0 5px 18px rgba(57, 124, 246, 0.1);
+}
+
+.vehicle-icon {
+  font-size: 28px;
+}
+
+.vehicle-card strong {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.vehicle-check {
+  color: #4487e5;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+/* =========================================
+   LOADING
+========================================= */
+
+.loading-card {
+  margin-top: 17px;
+  padding: 16px;
+  border: 1px solid #dce9ff;
+  border-radius: 14px;
+  background: #eef5ff;
+  color: #3977d2;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+/* =========================================
+   RIDE ESTIMATE CARD
+========================================= */
+
+.ride-summary-card {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid #e3ebf7;
+  border-radius: 20px;
+  background: white;
+  box-shadow: var(--shadow);
+}
+
+.ride-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ride-fare {
+  color: var(--navy);
+  font-size: 27px;
+  font-weight: 850;
+  letter-spacing: -0.8px;
+}
+
+.ride-fare-label {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* =========================================
+   ACCEPTANCE RING
+========================================= */
+
+.acceptance-ring {
+  --acceptance: 0;
+
+  position: relative;
+  width: 86px;
+  height: 86px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--green) calc(var(--acceptance) * 1%),
+    #e8eef5 0
+  );
+}
+
+.acceptance-ring::before {
+  position: absolute;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: white;
+  content: "";
+}
+
+.acceptance-content {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+
+.acceptance-content strong {
+  display: block;
+  color: var(--green);
+  font-size: 19px;
+  font-weight: 850;
+}
+
+.acceptance-content small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+/* =========================================
+   RIDE METRICS
+========================================= */
+
+.ride-route-info {
+  margin-top: 16px;
+  padding-top: 14px;
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid #edf1f7;
+}
+
+.ride-route-info div {
+  flex: 1;
+}
+
+.ride-route-info strong {
+  display: block;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.ride-route-info small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.book-ride-button,
+.secondary-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 17px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #397cf6, #536de9);
+  color: white;
+  font-size: 13px;
+  font-weight: 750;
+  box-shadow: 0 7px 18px rgba(57, 124, 246, 0.22);
+  transition: transform 0.2s ease;
+}
+
+.book-ride-button:active,
+.secondary-button:active {
+  transform: scale(0.98);
+}
+
+.prediction-note {
+  margin: 11px 0 0;
+  color: #9aa8ba;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* =========================================
+   MAP SCREEN
+========================================= */
+
+.journey-screen {
+  padding-bottom: 20px;
+}
+
+.journey-screen .eyebrow {
+  margin-bottom: 8px;
+}
+
+.journey-screen h1 {
+  margin-bottom: 7px;
+}
+
+.journey-screen .subtitle {
+  margin-bottom: 16px;
+}
+
+.map-container {
+  width: 100%;
+  margin: 16px 0;
+  overflow: hidden;
+  border: 1px solid #e0e9f5;
+  border-radius: 19px;
+  background: #eaf0f6;
+  box-shadow: var(--shadow);
+}
+
+.google-map-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.google-map {
+  width: 100%;
+  height: 300px;
+  border-radius: 18px;
+}
+
+.map-error {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 10px;
+  background: #fff1f1;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.map-placeholder {
+  min-height: 300px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      rgba(235, 244, 252, 0.6),
+      rgba(235, 244, 252, 0.6)
+    ),
+    repeating-linear-gradient(
+      45deg,
+      #dce9f3 0 1px,
+      transparent 1px 25px
+    );
+  color: #526985;
+  text-align: center;
+}
+
+.map-placeholder span {
+  font-size: 34px;
+}
+
+.map-placeholder strong {
+  font-size: 14px;
+}
+
+.map-placeholder p {
+  margin: 0;
+  color: #91a3b8;
+  font-size: 11px;
+}
+
+/* =========================================
+   JOURNEY DETAILS
+========================================= */
+
+.journey-details-card {
+  margin-bottom: 14px;
+  padding: 17px;
+  border: 1px solid #e3ebf5;
+  border-radius: 19px;
+  background: white;
+  box-shadow: var(--shadow);
+}
+
+.journey-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #60728b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #22b487;
+  box-shadow: 0 0 0 4px rgba(34, 180, 135, 0.12);
+}
+
+.journey-vehicle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.journey-vehicle > div {
+  flex: 1;
+}
+
+.journey-vehicle strong {
+  display: block;
+  color: var(--navy);
+  font-size: 14px;
+}
+
+.journey-vehicle small,
+.journey-metrics small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.journey-fare {
+  color: var(--primary) !important;
+  font-size: 19px !important;
+}
+
+.journey-metrics {
+  margin-top: 16px;
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid #edf1f7;
+}
+
+.journey-metrics strong {
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* =========================================
+   FOOD DISCOVERY STATUS
+========================================= */
+
+.journey-food-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid #dfeaf8;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #ffffff, #f3f8ff);
+  box-shadow: 0 6px 18px rgba(35, 65, 110, 0.05);
+}
+
+.food-icon {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #eaf3ff;
+  font-size: 23px;
+}
+
+.journey-food-card strong {
+  display: block;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.journey-food-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.journey-food-card small {
+  display: block;
+  margin-top: 5px;
+  color: #3981df;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+/* =========================================
+   GENERAL FOOD CARD
+========================================= */
+
+.food-card {
+  padding: 14px;
+  margin-top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 5px 18px rgba(35, 65, 110, 0.05);
+}
+
+.food-card > span {
+  font-size: 25px;
+}
+
+.food-card strong {
+  font-size: 12px;
+}
+
+.food-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   BOTTOM NAVIGATION
+========================================= */
+
+.bottom-nav {
+  position: fixed;
+  z-index: 40;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  height: 70px;
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid #e7edf5;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
+}
+
+.bottom-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: #9aa9bd;
+  transition: color 0.2s ease;
+}
+
+.bottom-nav button span {
+  font-size: 19px;
+}
+
+.bottom-nav button small {
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.bottom-nav button.active {
+  color: var(--primary);
+  font-weight: 750;
+}
+
+.bottom-nav button.active small {
+  font-weight: 750;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 360px) {
+  .main-content {
+    padding: 20px 14px 25px;
+  }
+
+  h1 {
+    font-size: 23px;
+  }
+
+  .location-card {
+    padding: 15px;
+  }
+
+  .acceptance-ring {
+    width: 78px;
+    height: 78px;
+  }
+
+  .acceptance-ring::before {
+    width: 64px;
+    height: 64px;
+  }
+
+  .google-map {
+    height: 270px;
+  }
+}
+
+@media (min-width: 431px) {
+  body {
+    padding: 20px 0;
+  }
+
+  .app {
+    min-height: calc(100vh - 40px);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .bottom-nav {
+    bottom: 20px;
+    border-radius: 0 0 24px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

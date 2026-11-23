@@ -1,6 +1,7 @@
 
 import math
-import uuid, time,random
+import uuid
+
 
 def decode_polyline(encoded_polyline: str):
     """
@@ -66,8 +67,6 @@ def decode_polyline(encoded_polyline: str):
     return coordinates
 
 
-
-
 def calculate_distance_km(point1, point2):
     """
     Calculate the distance between two coordinates
@@ -103,7 +102,7 @@ def calculate_distance_km(point1, point2):
 
     return earth_radius * c
 
-food_store_with_session_id={}
+
 class FoodDiscoveryTracker:
 
     def __init__(self, interval_km=2.0):
@@ -116,7 +115,8 @@ class FoodDiscoveryTracker:
 
     def update_location(self, latitude, longitude, accuracy):
 
-        if accuracy > 50:
+        # Reject inaccurate GPS readings
+        if accuracy > 100:
             return {
                 "search_due": False,
                 "message": "GPS accuracy is too low. Location ignored.",
@@ -125,7 +125,9 @@ class FoodDiscoveryTracker:
 
         current_location = (latitude, longitude)
 
+        # Record initial location
         if self.last_location is None:
+
             self.last_location = current_location
 
             return {
@@ -135,20 +137,32 @@ class FoodDiscoveryTracker:
                 "session_id": self.session_id
             }
 
+        # Calculate distance from previous location
         travelled = calculate_distance_km(
             self.last_location,
             current_location
         )
 
+        # Update location and accumulated distance
         self.last_location = current_location
         self.distance_since_search += travelled
 
+        # Check whether 2 km or more has been travelled
         if self.distance_since_search >= self.interval_km:
 
-            self.distance_since_search -= self.interval_km
+            # Calculate complete intervals crossed
+            intervals_due = int(
+                self.distance_since_search // self.interval_km
+            )
+
+            # Preserve remaining distance
+            self.distance_since_search -= (
+                intervals_due * self.interval_km
+            )
 
             return {
                 "search_due": True,
+                "intervals_due": intervals_due,
                 "current_location": current_location,
                 "travelled_km": round(travelled, 3),
                 "remaining_distance_km": round(
@@ -157,19 +171,12 @@ class FoodDiscoveryTracker:
                 "session_id": self.session_id
             }
 
+        # Continue tracking when threshold is not reached
         return {
             "search_due": False,
+            "travelled_km": round(travelled, 3),
             "remaining_distance_km": round(
                 self.distance_since_search, 3
             ),
             "session_id": self.session_id
         }
-
-
-tracker_a = FoodDiscoveryTracker()
-tracker_b = FoodDiscoveryTracker()
-
-print("Session A:", tracker_a.session_id)
-print("Session B:", tracker_b.session_id)
-
-print("Are sessions different:", tracker_a.session_id != tracker_b.session_id)

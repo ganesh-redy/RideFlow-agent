@@ -3,18 +3,17 @@ from typing import TypedDict, Optional, List, Dict, Any
 from langgraph.graph import StateGraph, START, END
 from langchain_google_genai import GoogleGenerativeAI
 from dotenv import load_dotenv
+import json
 
-from src.services.places_service import get_filtered_nearby_restaurants
-from src.services.menu_service import get_food_recommendations
 from src.services.places_service import (
     get_filtered_nearby_restaurants,
     get_place_reviews
 )
+from src.services.menu_service import get_food_recommendations
 
 
 load_dotenv()
 
-# Gemini initialization
 llm = GoogleGenerativeAI(
     model="gemini-3.5-flash-lite"
 )
@@ -23,31 +22,22 @@ llm = GoogleGenerativeAI(
 class FoodAgentState(TypedDict):
     latitude: float
     longitude: float
-
     restaurants: List[Dict[str, Any]]
     food_options: List[Dict[str, Any]]
-
     recommendations: List[Dict[str, Any]]
-
     status: str
     error: Optional[str]
 
 
 # Node 1: Fetch nearby restaurants
 def fetch_restaurants(state: FoodAgentState):
-    """Fetch nearby restaurants using Google Places."""
-
     try:
-        latitude = state["latitude"]
-        longitude = state["longitude"]
-
         result = get_filtered_nearby_restaurants(
-            latitude,
-            longitude
+            state["latitude"],
+            state["longitude"]
         )
 
         restaurants = result.get("restaurants", [])
-        print("restaurant details", restaurants)
 
         return {
             "restaurants": restaurants,
@@ -63,25 +53,24 @@ def fetch_restaurants(state: FoodAgentState):
         }
 
 
-# Node 2: Fetch menus from IndiaRestros
-
+# Node 2: Fetch menus, reviews and restaurant coordinates
 def from_restaurants_fetch_details(state: FoodAgentState):
-    """Fetch menus and customer reviews for every restaurant."""
 
-    restaurants_list = state["restaurants"]
     food_options = []
 
-    for restaurant in restaurants_list:
+    for restaurant in state["restaurants"]:
 
         restaurant_name = restaurant.get(
             "displayName", {}
         ).get("text", "Unknown Restaurant")
 
-        print(f"\nFetching details for: {restaurant_name}")
+        location = restaurant.get("location", {})
 
-        # Restaurant metadata from Google Places
         restaurant_data = {
             "restaurant_name": restaurant_name,
+            "restaurant_id": restaurant.get("id"),
+            "latitude": location.get("latitude"),
+            "longitude": location.get("longitude"),
             "restaurant_rating": restaurant.get("rating"),
             "restaurant_link": restaurant.get("googleMapsUri"),
             "restaurant_address": restaurant.get("formattedAddress"),
@@ -92,7 +81,6 @@ def from_restaurants_fetch_details(state: FoodAgentState):
             "menu_fetch_error": None
         }
 
-        # Fetch menu
         try:
             menu_result = get_food_recommendations(restaurant)
 
@@ -102,9 +90,8 @@ def from_restaurants_fetch_details(state: FoodAgentState):
 
         except Exception as e:
             restaurant_data["menu_fetch_error"] = str(e)
-            print(f"Menu error: {e}")
+            print(f"Menu error for {restaurant_name}: {e}")
 
-        # Fetch customer reviews for every restaurant
         try:
             review_result = get_place_reviews(
                 restaurant.get("id")
@@ -114,14 +101,9 @@ def from_restaurants_fetch_details(state: FoodAgentState):
                 review_result.get("reviews", [])
             )
 
-            print(
-                f"Reviews fetched: "
-                f"{len(restaurant_data['customer_reviews'])}"
-            )
-
         except Exception as e:
             restaurant_data["review_fetch_error"] = str(e)
-            print(f"Review error: {e}")
+            print(f"Review error for {restaurant_name}: {e}")
 
         food_options.append(restaurant_data)
 
@@ -131,88 +113,194 @@ def from_restaurants_fetch_details(state: FoodAgentState):
     }
 
 
-# Node 3: Gemini food recommendations
+# Node 3: Generate Gemini food recommendations
 
 def food_recommands(state: FoodAgentState):
 
     food_options = state["food_options"]
 
+    if not food_options:
+        return {
+            "recommendations": [],
+            "status": "no_restaurants_found",
+            "error": None
+        }
+
     prompt = f"""
-    You are the RideFlow AI Food Recommendation Agent.
+You are the RideFlow AI Food Quality Ranking Agent.
 
-    Your task is to identify the best food items at each restaurant
-    using available menu information and actual customer reviews.
+Your task is to identify the BEST 10 food dishes across
+all supplied restaurants.
 
-    Analyze every restaurant independently.
+EVALUATION CRITERIA:
 
-    RULES:
+1. Dish-specific positive customer feedback.
+2. Repeated positive mentions across different reviews.
+3. Dish-specific negative feedback and complaints.
+4. Restaurant Google rating.
+5. Total number of restaurant ratings as a confidence signal.
+6. Actual menu verification.
 
-    1. MENU ANALYSIS
-       - If a menu is available, recommend dishes only from that menu.
-       - Use the exact menu price.
-       - Do not invent menu items or prices.
+RANKING RULES:
 
-    2. CUSTOMER REVIEW ANALYSIS
-       - Identify food items mentioned in customer reviews.
-       - Give higher priority to dishes with positive feedback.
-       - Consider repeated positive mentions as stronger evidence.
-       - Consider negative reviews and reduce the priority of
-         dishes receiving negative feedback.
-       - Do not treat a single negative delivery complaint as
-         evidence that the food itself is poor.
+- Give preference to dishes with repeated positive feedback.
+- Penalize dishes with repeated negative feedback.
+- Consider restaurant rating, but do not treat it as a dish rating.
+- Prefer menu-verified dishes when review evidence is comparable.
+- Review-mentioned dishes may be included when menu data is
+  unavailable, but label them clearly.
+- Never invent dish names, prices, ratings or review evidence.
+- Do not treat unrelated restaurant reviews as dish-specific evidence.
+- Do not recommend a dish solely because its restaurant has a high rating.
+- Return at most 10 recommendations.
+- Return fewer than 10 if the available evidence is insufficient.
+- Order recommendations from strongest evidence to weakest.
 
-    3. COMBINE MENU AND REVIEWS
-       - Prioritize dishes appearing in both the menu and
-         positive customer reviews.
-       - If a dish appears in reviews but not in the available
-         menu, label it as review-mentioned and menu-unverified.
-       - If no menu is available, use actual review-mentioned
-         dishes where possible.
-       - If reviews contain no useful food information, provide
-         clearly labelled AI suggestions based on restaurant type.
+RECOMMENDATION LABELS:
 
-    4. PRICE
-       - Use prices only from the supplied menu.
-       - If a price is unavailable, return null.
+- Menu + Review Verified
+- Menu Verified
+- Review Mentioned - Menu Unverified
 
-    5. RESTAURANT INFORMATION
-       - Use the supplied actual restaurant rating.
-       - Use the supplied Google Maps URL.
-       - Never invent ratings or links.
+Return ONLY a valid JSON array without Markdown.
 
-    6. RECOMMENDATION LABELS
-       Use one of:
-       - Menu + Review Verified
-       - Menu Verified
-       - Review Mentioned - Menu Unverified
-       - AI Suggested - Not Verified
+Each object must contain:
 
-    OUTPUT:
-    Return a valid JSON array.
-    Do not include Markdown code fences.
+- restaurant_name
+- suggested_food
+- price
+- restaurant_rating
+- restaurant_link
+- recommendation_type
+- review_evidence
+- note
 
-    Each object must contain:
-    - restaurant_name
-    - suggested_food
-    - price
-    - restaurant_rating
-    - restaurant_link
-    - recommendation_type
-    - review_evidence
-    - note
+SUPPLIED RESTAURANT, MENU AND REVIEW DATA:
 
-    Food information:
-    {food_options}
-    """
+{json.dumps(food_options, ensure_ascii=False)}
+"""
 
-    result = llm.invoke(prompt)
-
-    print("Gemini recommendations:", result)
-
-    return {
-        "recommendations": result,
-        "status": "recommendations_generated"
+    restaurant_lookup = {
+        item["restaurant_name"]: item
+        for item in food_options
     }
+
+    try:
+        result = llm.invoke(prompt)
+        cleaned_result = result.strip()
+
+        if cleaned_result.startswith("```"):
+            cleaned_result = cleaned_result.replace(
+                "```json", "", 1
+            )
+            cleaned_result = cleaned_result.replace(
+                "```", "", 1
+            )
+            cleaned_result = cleaned_result.rsplit(
+                "```", 1
+            )[0].strip()
+
+        recommendations = json.loads(cleaned_result)
+
+        if not isinstance(recommendations, list):
+            raise ValueError("Expected a JSON array.")
+
+        enriched_recommendations = []
+        seen_dishes = set()
+
+        for recommendation in recommendations:
+
+            restaurant_name = recommendation.get("restaurant_name")
+            dish_name = recommendation.get("suggested_food")
+
+            restaurant = restaurant_lookup.get(restaurant_name)
+
+            if not restaurant or not dish_name:
+                continue
+
+            # Avoid duplicate dishes from the same restaurant.
+            unique_key = (
+                restaurant.get("restaurant_id"),
+                dish_name.strip().lower()
+            )
+
+            if unique_key in seen_dishes:
+                continue
+
+            seen_dishes.add(unique_key)
+
+            enriched_recommendations.append({
+                **recommendation,
+                "restaurant_id": restaurant.get("restaurant_id"),
+                "latitude": restaurant.get("latitude"),
+                "longitude": restaurant.get("longitude"),
+                "restaurant_address": restaurant.get(
+                    "restaurant_address"
+                )
+            })
+
+        # Gemini returns recommendations in ranking order.
+        top_recommendations = enriched_recommendations[:10]
+
+        return {
+            "recommendations": top_recommendations,
+            "status": "recommendations_generated",
+            "error": None
+        }
+
+    except Exception as e:
+
+        print("Gemini recommendation error:", e)
+        print("Using menu-based fallback.")
+
+        fallback_recommendations = []
+
+        for restaurant in food_options:
+
+            for dish in restaurant.get("menu", []):
+
+                dish_name = dish.get("dish")
+
+                if not dish_name:
+                    continue
+
+                fallback_recommendations.append({
+                    "restaurant_name": restaurant.get(
+                        "restaurant_name"
+                    ),
+                    "suggested_food": dish_name,
+                    "price": dish.get("price"),
+                    "restaurant_rating": restaurant.get(
+                        "restaurant_rating"
+                    ),
+                    "restaurant_link": restaurant.get(
+                        "restaurant_link"
+                    ),
+                    "recommendation_type": "Menu Verified",
+                    "review_evidence": "",
+                    "note": (
+                        "Actual menu item. AI ranking unavailable; "
+                        "this dish has not been ranked by review quality."
+                    ),
+                    "restaurant_id": restaurant.get(
+                        "restaurant_id"
+                    ),
+                    "latitude": restaurant.get("latitude"),
+                    "longitude": restaurant.get("longitude"),
+                    "restaurant_address": restaurant.get(
+                        "restaurant_address"
+                    )
+                })
+
+        return {
+            "recommendations": fallback_recommendations[:10],
+            "status": (
+                "fallback_recommendations_generated"
+                if fallback_recommendations
+                else "recommendations_unavailable"
+            ),
+            "error": str(e)
+        }
 
 
 

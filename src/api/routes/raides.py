@@ -328,6 +328,7 @@ class Estimation(BaseModel):
     ride_type: Literal["normal", "future"] = "normal"
 
 
+
 @router.post("/estimate")
 def estimate(request: Estimation):
 
@@ -348,8 +349,25 @@ def estimate(request: Estimation):
         duration_minutes = result["duration_minutes"]
         encoded_polyline = result["encoded_polyline"]
 
-        # 2. Calculate fare using existing formula
-        fare = round(30 + distance_km * random.uniform(8, 15), 2)
+        # 2. Deterministic vehicle-based fare calculation
+        fare_rates = {
+            "bike": {
+                "base_fare": 20,
+                "per_km": 10
+            },
+            "auto": {
+                "base_fare": 30,
+                "per_km": 13
+            }
+        }
+
+        selected_rate = fare_rates[request.vehicle_type]
+
+        fare = round(
+            selected_rate["base_fare"]
+            + distance_km * selected_rate["per_km"],
+            2
+        )
 
         # 3. Prepare common ride details
         ride_details = {
@@ -382,7 +400,7 @@ def estimate(request: Estimation):
 
             prediction_result = future_time_predict(future_request)
 
-        # 5. Return common estimation response
+        # 5. Return estimation response
         return {
             "success": True,
             "ride_type": request.ride_type,

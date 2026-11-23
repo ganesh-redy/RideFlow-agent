@@ -1,0 +1,8 @@
+frontend/.env
+rideflow-ui/.env
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example

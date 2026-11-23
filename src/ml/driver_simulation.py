@@ -141,3 +141,4 @@ def simulate_drivers(ride_details):
         "drivers": driver_results,
         "booking_status": booking_status,
     }
+
