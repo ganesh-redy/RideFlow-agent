@@ -2,6 +2,7 @@
 from typing import TypedDict, Any
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+import time
 
 from langgraph.graph import StateGraph, START, END
 from langchain_google_genai import GoogleGenerativeAI
@@ -39,7 +40,7 @@ class FutureRideState(TypedDict):
     best_prediction: dict[str, Any]
     comparison_summary: str
     final_suggestion: str
-
+   
 # 2. Receive passenger request
 def receive_ride_request(state: FutureRideState):
 
@@ -59,7 +60,7 @@ def receive_ride_request(state: FutureRideState):
 
 # 3. Generate five predictions
 def generate_predictions(state: FutureRideState):
-
+    
     pickup_dt = datetime.fromisoformat(
         state["pickup_datetime"]
     )
@@ -90,14 +91,15 @@ def generate_predictions(state: FutureRideState):
             "pickup_latitude": state["pickup_latitude"],
             "pickup_longitude": state["pickup_longitude"]
         }
-
+        start_time = time.perf_counter()
         result = simulate_drivers(ride_details)
-
+        execution_time = time.perf_counter() - start_time
         predictions.append({
             "time": slot.isoformat(),
             "probability": float(
                 result["final_prediction_percent"]
-            )
+            ),
+           "execution_seconds": round(execution_time, 3)
         })
         
     if not predictions:

@@ -154,10 +154,24 @@ def future_time_predict(request: RidePredictionRequest_future):
 
         # 6. Return the finalized state containing all info to your user
         return {
-            "prediction_id": prediction_id,
-            "ride_acceptance_probability": final_agent_output["best_prediction"]["probability"],
-            "agent_summary": final_agent_output["final_suggestion"],  # Any extra state modified by agent
-        }
+    "prediction_id": prediction_id,
+
+    # Original requested pickup time
+    "original_probability": final_agent_output["original_probability"],
+
+    # All requested and alternative pickup-time predictions
+    "predictions": final_agent_output["predictions"],
+    "all_predictions": final_agent_output["all_predictions"],
+
+    # Best recommended pickup time
+    "best_prediction": final_agent_output["best_prediction"],
+    "ride_acceptance_probability": final_agent_output["best_prediction"]["probability"],
+
+    # Gemini comparison and recommendation
+    "comparison_summary": final_agent_output["comparison_summary"],
+    "agent_summary": final_agent_output["final_suggestion"]
+
+}
     except RuntimeError as e:
         raise HTTPException(
             status_code=503,

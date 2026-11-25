@@ -129,6 +129,16 @@ function App() {
   const [rideLoading, setRideLoading] = useState(false)
   const [rideError, setRideError] = useState('')
   const [rideEstimate, setRideEstimate] = useState(null)
+  // Future Ride state
+const [futurePickup, setFuturePickup] = useState('')
+const [futureDestination, setFutureDestination] = useState('')
+const [futureDate, setFutureDate] = useState('')
+const [futureTime, setFutureTime] = useState('')
+const [futureVehicle, setFutureVehicle] = useState('Bike')
+
+const [futureLoading, setFutureLoading] = useState(false)
+const [futureError, setFutureError] = useState('')
+const [futureEstimate, setFutureEstimate] = useState(null)
 
   const [journeyStarted, setJourneyStarted] = useState(false)
 
@@ -144,6 +154,7 @@ function App() {
   const [mapsRouteLoading, setMapsRouteLoading] = useState(false)
   const [mapsRouteError, setMapsRouteError] = useState('')
   const [mapsTrackingActive, setMapsTrackingActive] = useState(false)
+  const [currentGpsPosition, setCurrentGpsPosition] = useState(null)
   const [mapsMode, setMapsMode] = useState('explore')
   // Food discovery tracking
 const [foodRecommendations, setFoodRecommendations] = useState([])
@@ -271,7 +282,75 @@ const foodRequestInProgressRef = useRef(false)
       setRideLoading(false)
     }
   }
+  // Calculate future ride prediction
+const handleFutureRide = async () => {
+  if (!futurePickup.trim() || !futureDestination.trim()) {
+    setFutureError('Please enter pickup and destination.')
+    return
+  }
 
+  if (!futureDate || !futureTime) {
+    setFutureError('Please select your travel date and time.')
+    return
+  }
+
+  const selectedDateTime = new Date(
+    `${futureDate}T${futureTime}`
+  )
+
+  const now = new Date()
+  const maximumPickupTime = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+
+  if (
+    Number.isNaN(selectedDateTime.getTime()) ||
+    selectedDateTime <= now
+  ) {
+    setFutureError('Please select a future date and time.')
+    return
+  }
+
+  if (selectedDateTime > maximumPickupTime) {
+    setFutureError('Please select a pickup time within the next 24 hours.')
+    return
+  }
+
+  setFutureLoading(true)
+  setFutureError('')
+  setFutureEstimate(null)
+
+  try {
+    const response = await fetch('/rides/estimate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        origin: futurePickup,
+        destination: futureDestination,
+        vehicle_type: futureVehicle.toLowerCase(),
+        pickup_datetime: selectedDateTime.toISOString(),
+        ride_type: 'future',
+      }),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === 'string'
+          ? data.detail
+          : JSON.stringify(data.detail || 'Future ride prediction failed.')
+      )
+    }
+
+    setFutureEstimate(data)
+
+  } catch (error) {
+    setFutureError(error.message || 'Unable to predict future ride.')
+  } finally {
+    setFutureLoading(false)
+  }
+}
   // Select vehicle and calculate its prediction
   const handleVehicleSelect = (item) => {
     setVehicle(item)
@@ -438,12 +517,14 @@ useEffect(() => {
 
   const watchId = navigator.geolocation.watchPosition(
     async (position) => {
+      const { latitude, longitude, accuracy } = position.coords
+      setCurrentGpsPosition({ lat: latitude, lng: longitude })
+
       if (foodRequestInProgressRef.current) return
 
       foodRequestInProgressRef.current = true
 
       try {
-        const { latitude, longitude, accuracy } = position.coords
 
         const payload = {
           latitude,
@@ -623,7 +704,6 @@ useEffect(() => {
                 value={pickup}
                 onChange={handlePickupChange}
                 onPlaceSelect={setPickupPlaceId}
-                placeholder="Enter pickup location"
               />
 
               <button
@@ -775,9 +855,13 @@ useEffect(() => {
 
               <LocationField
                 label="Pickup location"
-                value={pickup}
-                onChange={handlePickupChange}
-                onPlaceSelect={setPickupPlaceId}
+                value={futurePickup}
+                onChange={(value) => {
+                  setFuturePickup(value)
+                  setFutureEstimate(null)
+                  setFutureError('')
+                }}
+                onPlaceSelect={() => {}}
                 placeholder="Enter pickup location"
               />
 
@@ -785,19 +869,41 @@ useEffect(() => {
 
               <LocationField
                 label="Destination"
-                value={destination}
-                onChange={handleDestinationChange}
-                onPlaceSelect={setDestinationPlaceId}
+                value={futureDestination}
+              onChange={(value) => {
+                setFutureDestination(value)
+                setFutureEstimate(null)
+                setFutureError('')
+              }}
+                onPlaceSelect={() => {}}
                 placeholder="Enter destination"
               />
 
               <div className="location-divider" />
 
-              <label>Travel date</label>
-              <input type="date" />
+            <label>Travel date</label>
+            <input
+              type="date"
+              value={futureDate}
+              min={new Date().toLocaleDateString('en-CA')}
+              max={new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleDateString('en-CA')}
+              onChange={(event) => {
+                setFutureDate(event.target.value)
+                setFutureEstimate(null)
+                setFutureError('')
+              }}
+            />
 
-              <label>Travel time</label>
-              <input type="time" />
+            <label>Travel time</label>
+            <input
+              type="time"
+              value={futureTime}
+              onChange={(event) => {
+                setFutureTime(event.target.value)
+                setFutureEstimate(null)
+                setFutureError('')
+              }}
+            />
 
             </div>
 
@@ -808,9 +914,13 @@ useEffect(() => {
                 <button
                   key={item}
                   className={`vehicle-card ${
-                    vehicle === item ? 'selected' : ''
+                    futureVehicle === item ? 'selected' : ''
                   }`}
-                  onClick={() => setVehicle(item)}
+                  onClick={() => {
+                    setFutureVehicle(item)
+                    setFutureEstimate(null)
+                    setFutureError('')
+                  }}
                 >
                   <span className="vehicle-icon">
                     {item === 'Bike' ? '🏍️' : '🛺'}
@@ -819,15 +929,166 @@ useEffect(() => {
                   <strong>{item}</strong>
 
                   <span className="vehicle-check">
-                    {vehicle === item ? '✓ Selected' : 'Select'}
+                    {futureVehicle === item ? '✓ Selected' : 'Select'}
                   </span>
                 </button>
               ))}
             </div>
 
-            <p className="info-text">
-              Future ride prediction will be connected separately.
-            </p>
+         <button
+            className="find-ride-btn"
+            onClick={handleFutureRide}
+            disabled={futureLoading}
+          >
+            {futureLoading ? 'Calculating...' : 'Predict Future Ride'}
+          </button>
+
+          {futureError && (
+            <p className="error-text">{futureError}</p>
+          )}
+
+          {futureEstimate && (() => {
+            const prediction = futureEstimate.prediction || futureEstimate
+            const ride = futureEstimate.ride_details || futureEstimate.ride || {}
+            const alternatives = prediction.predictions || futureEstimate.predictions || []
+            const originalProbability = Number(
+              prediction.original_probability ??
+              futureEstimate.original_probability ??
+              futureEstimate.ride_acceptance_probability ??
+              0
+            )
+            const bestPrediction =
+              prediction.best_prediction ||
+              futureEstimate.best_prediction ||
+              [...alternatives].sort(
+                (a, b) => Number(b.probability || 0) - Number(a.probability || 0)
+              )[0]
+            const comparisonSummary =
+              prediction.comparison_summary || futureEstimate.comparison_summary
+            const agentSummary =
+              prediction.agent_summary ||
+              futureEstimate.agent_summary ||
+              prediction.final_suggestion ||
+              futureEstimate.final_suggestion
+            const formatTime = (value) => {
+              if (!value) return 'Time unavailable'
+              const date = new Date(value)
+              return Number.isNaN(date.getTime())
+                ? String(value)
+                : date.toLocaleString('en-IN', {
+                    timeZone: 'Asia/Kolkata',
+                    day: 'numeric',
+                    month: 'short',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true,
+                  }) + ' IST'
+            }
+            const formatAiText = (value) => {
+              if (typeof value !== 'string') return JSON.stringify(value)
+              return value
+                .replace(/\r/g, '')
+                .replace(/\*\*/g, '')
+                .replace(/\*/g, '')
+                .replace(/^\s*[-•]\s*/gm, '')
+                .replace(/\s*\n\s*/g, ' ')
+                .replace(/\s{2,}/g, ' ')
+                .trim()
+            }
+            const probabilityColor = (value) =>
+              Number(value) >= 70 ? '#19a77b' : Number(value) >= 40 ? '#e6a23c' : '#dc4949'
+
+            return (
+              <div className="future-result-card">
+                <div className="future-result-heading">
+                  <div>
+                    <p className="eyebrow">AI PREDICTION</p>
+                    <h3>Future ride prediction</h3>
+                  </div>
+                  <span className="future-result-status">Completed</span>
+                </div>
+
+                <div className="future-original-probability">
+                  <div>
+                    <span>Selected time acceptance</span>
+                    <strong>{originalProbability.toFixed(1)}%</strong>
+                    <small>Predicted captain acceptance probability</small>
+                  </div>
+                  <div
+                    className="future-probability-ring"
+                    style={{
+                      background: `conic-gradient(${probabilityColor(originalProbability)} ${Math.max(0, Math.min(100, originalProbability))}%, #e8eef5 0)`,
+                    }}
+                  >
+                    <span>{originalProbability.toFixed(0)}%</span>
+                  </div>
+                </div>
+
+                <div className="future-ride-metrics">
+                  <div>
+                    <small>Estimated fare</small>
+                    <strong>₹{Number(ride.fare_amount ?? futureEstimate.fare_amount ?? 0).toFixed(2)}</strong>
+                  </div>
+                  <div>
+                    <small>Distance</small>
+                    <strong>{Number(ride.distance_km ?? futureEstimate.distance_km ?? 0).toFixed(2)} km</strong>
+                  </div>
+                  <div>
+                    <small>Duration</small>
+                    <strong>{Number(ride.duration_minutes ?? futureEstimate.duration_minutes ?? 0).toFixed(0)} min</strong>
+                  </div>
+                </div>
+
+                {bestPrediction && (
+                  <div className="future-best-time">
+                    <p className="eyebrow">BEST SUGGESTED PICKUP</p>
+                    <strong>{formatTime(bestPrediction.time || bestPrediction.pickup_datetime)}</strong>
+                    <span>{Number(bestPrediction.probability || 0).toFixed(1)}% predicted acceptance</span>
+                  </div>
+                )}
+
+                <div className="future-alternatives">
+                  <h4>Alternative pickup times</h4>
+                  {alternatives.length > 0 ? alternatives.map((item, index) => {
+                    const probability = Math.max(0, Math.min(100, Number(item.probability || 0)))
+                    return (
+                      <div className="future-alternative-row" key={`${item.time || index}-${index}`}>
+                        <div className="future-alternative-top">
+                          <span>{formatTime(item.time || item.pickup_datetime)}</span>
+                          <strong>{probability.toFixed(1)}%</strong>
+                        </div>
+                        <div className="future-probability-track">
+                          <div
+                            className="future-probability-fill"
+                            style={{
+                              width: `${probability}%`,
+                              background: probabilityColor(probability),
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  }) : (
+                    <p className="future-result-muted">No alternative time predictions were returned.</p>
+                  )}
+                </div>
+
+                {comparisonSummary && (
+                  <div className="future-ai-summary">
+                    <h4>Time comparison</h4>
+                    <p>{formatAiText(comparisonSummary)}</p>
+                  </div>
+                )}
+
+                {agentSummary && (
+                  <div className="future-ai-summary">
+                    <h4>AI recommendation</h4>
+                    <p>{formatAiText(agentSummary)}</p>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           </section>
         )}
 
@@ -914,6 +1175,15 @@ useEffect(() => {
                   rideDetails={displayedMapRoute}
                   foodRecommendations={foodRecommendations}
                   onRestaurantSelect={setSelectedRestaurant}
+                  currentLocation={currentGpsPosition}
+                  trackingActive={journeyStarted || mapsTrackingActive}
+                  vehicleType={
+                    mapsMode === 'ride'
+                      ? vehicle
+                      : mapsTravelMode === 'WALK'
+                        ? 'Walk'
+                        : 'Bike'
+                  }
                 />
               ) : (
                 <div className="map-placeholder">
