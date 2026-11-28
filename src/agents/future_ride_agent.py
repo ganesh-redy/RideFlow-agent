@@ -33,13 +33,14 @@ class FutureRideState(TypedDict):
     pickup_datetime: str
     pickup_latitude: float
     pickup_longitude: float
-
+    prediction_datetime: str  
     original_probability: float
     predictions: list[dict[str, Any]]
     all_predictions: list[dict[str, Any]]
     best_prediction: dict[str, Any]
     comparison_summary: str
     final_suggestion: str
+    original_drivers: list[dict[str, Any]]
    
 # 2. Receive passenger request
 def receive_ride_request(state: FutureRideState):
@@ -53,8 +54,18 @@ def receive_ride_request(state: FutureRideState):
     else:
         pickup_dt = pickup_dt.astimezone(IST)
 
+    prediction_dt = datetime.fromisoformat(
+        state["prediction_datetime"]
+    )
+
+    if prediction_dt.tzinfo is None:
+        prediction_dt = prediction_dt.replace(tzinfo=IST)
+    else:
+        prediction_dt = prediction_dt.astimezone(IST)
+
     return {
-        "pickup_datetime": pickup_dt.isoformat()
+        "pickup_datetime": pickup_dt.isoformat(),
+        "prediction_datetime": prediction_dt.isoformat()
     }
 
 
@@ -85,9 +96,10 @@ def generate_predictions(state: FutureRideState):
             "fare_amount": state["fare_amount"],
             "estimated_duration_min": state["estimated_duration_min"],
             "vehicle_type": state["vehicle_type"],
-            "pickup_hour": slot.hour,
-            "pickup_minute": slot.minute,
-            "pickup_day_of_week": slot.weekday(),
+
+            "pickup_datetime": slot.isoformat(),
+            "prediction_datetime": state["prediction_datetime"],
+
             "pickup_latitude": state["pickup_latitude"],
             "pickup_longitude": state["pickup_longitude"]
         }
@@ -99,7 +111,9 @@ def generate_predictions(state: FutureRideState):
             "probability": float(
                 result["final_prediction_percent"]
             ),
-           "execution_seconds": round(execution_time, 3)
+            "execution_seconds": round(execution_time, 3),
+            "available_drivers": result["available_drivers"],
+            "drivers": result["drivers"]
         })
         
     if not predictions:
@@ -109,14 +123,25 @@ def generate_predictions(state: FutureRideState):
 
 
 # 4. Compare predictions
+
 def compare_predictions(state: FutureRideState):
 
     original = {
         "time": state["pickup_datetime"],
-        "probability": float(state["original_probability"])
+        "probability": float(state["original_probability"]),
+        "drivers": state["original_drivers"]
     }
 
     all_predictions = [original] + state["predictions"]
+
+    # Send only time and probability to Gemini
+    comparison_data = [
+        {
+            "time": item["time"],
+            "probability": item["probability"]
+        }
+        for item in all_predictions
+    ]
 
     prompt = f"""
     You are a ride prediction comparison assistant.
@@ -124,7 +149,7 @@ def compare_predictions(state: FutureRideState):
     Compare the original pickup time and all alternative pickup times.
 
     Prediction results:
-    {all_predictions}
+    {comparison_data}
 
     Identify the highest acceptance probability.
     Explain which time is best.
@@ -137,8 +162,7 @@ def compare_predictions(state: FutureRideState):
 
     response = llm.invoke(prompt)
 
-    # Python ensures the correct maximum is selected.
-    # Original option wins when probabilities are equal.
+    # Python selects the highest probability
     best = max(
         all_predictions,
         key=lambda item: item["probability"]
@@ -153,6 +177,7 @@ def compare_predictions(state: FutureRideState):
         "best_prediction": best,
         "comparison_summary": str(response).strip()
     }
+
     
  
 
@@ -169,7 +194,9 @@ def generate_recommendation(state: FutureRideState):
 
     prompt = f"""
     You are a friendly ride planning assistant.
-
+    
+    for item in all_predictions
+   ]
     Passenger journey:
     {state['from_location']} to {state['to_location']}
 

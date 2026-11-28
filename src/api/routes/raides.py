@@ -105,14 +105,20 @@ def future_time_predict(request: RidePredictionRequest_future):
             status_code=400,
             detail="Future ride prediction is available only within the next 24 hours."
         )
-    # 2. Dump Pydantic details to a dictionary 
-    ride_details = request.model_dump()
+    # # 2. Dump Pydantic details to a dictionary 
+    # ride_details = request.model_dump()
     
-    # 3. Derive ML features safely using datetime properties
-    ride_details["pickup_datetime"] = pickup_dt.isoformat()  # String format for JSON safety
-    ride_details["pickup_hour"] = pickup_dt.hour
-    ride_details["pickup_minute"] = pickup_dt.minute
-    ride_details["pickup_day_of_week"] = pickup_dt.weekday()
+    # # 3. Derive ML features safely using datetime properties
+    # ride_details["pickup_datetime"] = pickup_dt.isoformat()  # String format for JSON safety
+    # ride_details["pickup_hour"] = pickup_dt.hour
+    # ride_details["pickup_minute"] = pickup_dt.minute
+    # ride_details["pickup_day_of_week"] = pickup_dt.weekday()
+    ride_details = request.model_dump()
+
+    prediction_dt = datetime.now(IST)
+
+    ride_details["pickup_datetime"] = pickup_dt.isoformat()
+    ride_details["prediction_datetime"] = prediction_dt.isoformat()
     
     try:
         # 4. Run ML Simulation
@@ -134,13 +140,16 @@ def future_time_predict(request: RidePredictionRequest_future):
             "fare_amount": request.fare_amount,
             "estimated_duration_min": request.estimated_duration_min,
             "vehicle_type": request.vehicle_type,
+            "prediction_datetime": prediction_dt.isoformat(),
             "pickup_latitude": request.pickup_latitude,
             "pickup_longitude": request.pickup_longitude,
             "pickup_datetime": pickup_dt.isoformat(),
 
             "original_probability": float(
-                result["final_prediction_percent"]
+                result["final_prediction_percent"],
+            
             ),
+            "original_drivers": result["drivers"],
 
             "predictions": [],
             "all_predictions": [],
@@ -226,12 +235,12 @@ def predict_ride(request: RidePredictionRequest):
             "time": datetime.now(IST)
         }
         
-        
         return {
             "prediction_id": prediction_id,
             "ride_acceptance_probability": result[
                 "final_prediction_percent"
-            ]
+            ],
+            "booking_status": result["booking_status"]
         }
    
     except RuntimeError as e:
