@@ -113,59 +113,147 @@ function LocationField({
   )
 }
 
+
+const RIDEFLOW_SESSION_KEY = 'rideflow-app-session-v1'
+
+function readRideFlowSession() {
+  try {
+    const saved = sessionStorage.getItem(RIDEFLOW_SESSION_KEY)
+    return saved ? JSON.parse(saved) : {}
+  } catch (error) {
+    console.warn('Unable to restore RideFlow session:', error)
+    return {}
+  }
+}
+
 function App() {
-  const [activeTab, setActiveTab] = useState('book')
-  const [vehicle, setVehicle] = useState('Bike')
+  const [savedSession] = useState(readRideFlowSession)
+  const [activeTab, setActiveTab] = useState(savedSession.activeTab ?? 'book')
+  const [vehicle, setVehicle] = useState(savedSession.vehicle ?? 'Bike')
 
-  const [pickup, setPickup] = useState('')
-  const [destination, setDestination] = useState('')
+  const [pickup, setPickup] = useState(savedSession.pickup ?? '')
+  const [destination, setDestination] = useState(savedSession.destination ?? '')
 
-  const [pickupPlaceId, setPickupPlaceId] = useState('')
-  const [destinationPlaceId, setDestinationPlaceId] = useState('')
+  const [pickupPlaceId, setPickupPlaceId] = useState(savedSession.pickupPlaceId ?? '')
+  const [destinationPlaceId, setDestinationPlaceId] = useState(savedSession.destinationPlaceId ?? '')
 
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState('')
 
   const [rideLoading, setRideLoading] = useState(false)
   const [rideError, setRideError] = useState('')
-  const [rideEstimate, setRideEstimate] = useState(null)
+  const [rideEstimate, setRideEstimate] = useState(savedSession.rideEstimate ?? null)
   // Future Ride state
-const [futurePickup, setFuturePickup] = useState('')
-const [futureDestination, setFutureDestination] = useState('')
-const [futureDate, setFutureDate] = useState('')
-const [futureTime, setFutureTime] = useState('')
-const [futureVehicle, setFutureVehicle] = useState('Bike')
+const [futurePickup, setFuturePickup] = useState(savedSession.futurePickup ?? '')
+const [futureDestination, setFutureDestination] = useState(savedSession.futureDestination ?? '')
+const [futureDate, setFutureDate] = useState(savedSession.futureDate ?? '')
+const [futureTime, setFutureTime] = useState(savedSession.futureTime ?? '')
+const [futureVehicle, setFutureVehicle] = useState(savedSession.futureVehicle ?? 'Bike')
 
 const [futureLoading, setFutureLoading] = useState(false)
 const [futureError, setFutureError] = useState('')
-const [futureEstimate, setFutureEstimate] = useState(null)
+const [futureEstimate, setFutureEstimate] = useState(savedSession.futureEstimate ?? null)
 
-  const [journeyStarted, setJourneyStarted] = useState(false)
+  const [journeyStarted, setJourneyStarted] = useState(savedSession.journeyStarted ?? false)
 
   // Independent Maps tab state (separate from Book Ride)
-  const [mapsOrigin, setMapsOrigin] = useState('')
-  const [mapsDestination, setMapsDestination] = useState('')
-  const [mapsOriginPlaceId, setMapsOriginPlaceId] = useState('')
-  const [mapsDestinationPlaceId, setMapsDestinationPlaceId] = useState('')
-  const [mapsOriginCoordinates, setMapsOriginCoordinates] = useState(null)
-  const [mapsDestinationCoordinates, setMapsDestinationCoordinates] = useState(null)
-  const [mapsTravelMode, setMapsTravelMode] = useState('TWO_WHEELER')
-  const [mapsRouteEstimate, setMapsRouteEstimate] = useState(null)
+  const [mapsOrigin, setMapsOrigin] = useState(savedSession.mapsOrigin ?? '')
+  const [mapsDestination, setMapsDestination] = useState(savedSession.mapsDestination ?? '')
+  const [mapsOriginPlaceId, setMapsOriginPlaceId] = useState(savedSession.mapsOriginPlaceId ?? '')
+  const [mapsDestinationPlaceId, setMapsDestinationPlaceId] = useState(savedSession.mapsDestinationPlaceId ?? '')
+  const [mapsOriginCoordinates, setMapsOriginCoordinates] = useState(savedSession.mapsOriginCoordinates ?? null)
+  const [mapsDestinationCoordinates, setMapsDestinationCoordinates] = useState(savedSession.mapsDestinationCoordinates ?? null)
+  const [mapsTravelMode, setMapsTravelMode] = useState(savedSession.mapsTravelMode ?? 'TWO_WHEELER')
+  const [mapsRouteEstimate, setMapsRouteEstimate] = useState(savedSession.mapsRouteEstimate ?? null)
   const [mapsRouteLoading, setMapsRouteLoading] = useState(false)
   const [mapsRouteError, setMapsRouteError] = useState('')
-  const [mapsTrackingActive, setMapsTrackingActive] = useState(false)
-  const [currentGpsPosition, setCurrentGpsPosition] = useState(null)
-  const [mapsMode, setMapsMode] = useState('explore')
+  const [mapsGpsLoading, setMapsGpsLoading] = useState(false)
+  const [mapsTrackingActive, setMapsTrackingActive] = useState(savedSession.mapsTrackingActive ?? false)
+  const [currentGpsPosition, setCurrentGpsPosition] = useState(savedSession.currentGpsPosition ?? null)
+  const [mapsMode, setMapsMode] = useState(savedSession.mapsMode ?? 'explore')
   // Food discovery tracking
-const [foodRecommendations, setFoodRecommendations] = useState([])
+const [foodRecommendations, setFoodRecommendations] = useState(savedSession.foodRecommendations ?? [])
 const [foodTrackingStatus, setFoodTrackingStatus] = useState(
-  'Waiting for GPS location...'
+  savedSession.foodTrackingStatus ?? 'Waiting for GPS location...'
 )
-const [selectedRestaurant, setSelectedRestaurant] = useState(null)
-const [showFoodCart, setShowFoodCart] = useState(false)
+const [selectedRestaurant, setSelectedRestaurant] = useState(savedSession.selectedRestaurant ?? null)
+const [showFoodCart, setShowFoodCart] = useState(savedSession.showFoodCart ?? false)
 
-const foodSessionIdRef = useRef(null)
+const foodSessionIdRef = useRef(savedSession.foodSessionId ?? null)
 const foodRequestInProgressRef = useRef(false)
+
+  // Keep the current app session when the browser reloads or restores this tab.
+  // sessionStorage is tab-scoped and is cleared when the tab is closed.
+  useEffect(() => {
+    const session = {
+      activeTab,
+      vehicle,
+      pickup,
+      destination,
+      pickupPlaceId,
+      destinationPlaceId,
+      rideEstimate,
+      futurePickup,
+      futureDestination,
+      futureDate,
+      futureTime,
+      futureVehicle,
+      futureEstimate,
+      journeyStarted,
+      mapsOrigin,
+      mapsDestination,
+      mapsOriginPlaceId,
+      mapsDestinationPlaceId,
+      mapsOriginCoordinates,
+      mapsDestinationCoordinates,
+      mapsTravelMode,
+      mapsRouteEstimate,
+      mapsTrackingActive,
+      currentGpsPosition,
+      mapsMode,
+      foodRecommendations,
+      foodTrackingStatus,
+      selectedRestaurant,
+      showFoodCart,
+      foodSessionId: foodSessionIdRef.current,
+    }
+
+    try {
+      sessionStorage.setItem(RIDEFLOW_SESSION_KEY, JSON.stringify(session))
+    } catch (error) {
+      console.warn('Unable to save RideFlow session:', error)
+    }
+  }, [
+    activeTab,
+    vehicle,
+    pickup,
+    destination,
+    pickupPlaceId,
+    destinationPlaceId,
+    rideEstimate,
+    futurePickup,
+    futureDestination,
+    futureDate,
+    futureTime,
+    futureVehicle,
+    futureEstimate,
+    journeyStarted,
+    mapsOrigin,
+    mapsDestination,
+    mapsOriginPlaceId,
+    mapsDestinationPlaceId,
+    mapsOriginCoordinates,
+    mapsDestinationCoordinates,
+    mapsTravelMode,
+    mapsRouteEstimate,
+    mapsTrackingActive,
+    currentGpsPosition,
+    mapsMode,
+    foodRecommendations,
+    foodTrackingStatus,
+    selectedRestaurant,
+    showFoodCart,
+  ])
 
   // Clear previous prediction when locations change
   const handlePickupChange = (value) => {
@@ -463,35 +551,64 @@ console.log('Travel mode:', mapsTravelMode)
     setFoodTrackingStatus('Starting food discovery GPS tracking...')
   }
 
-  const detectMapsCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      setMapsRouteError('Geolocation is not supported by this browser.')
-      return
-    }
 
-    setMapsRouteError('')
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords
-          const response = await fetch(`/maps/reverse-geocode?latitude=${latitude}&longitude=${longitude}`)
-          const data = await response.json()
-          if (!response.ok) throw new Error(data.detail || 'Unable to detect current location.')
-          setMapsOrigin(data.location.formatted_address)
-          setMapsOriginPlaceId('')
-          setMapsOriginCoordinates({ latitude, longitude })
-          setMapsRouteEstimate(null)
-          setMapsTrackingActive(false)
-        } catch (error) {
-          setMapsRouteError(error.message)
-        }
-      },
-      (error) => {
-        setMapsRouteError(error.code === error.PERMISSION_DENIED ? 'Location permission denied. Allow location access to use your current position.' : 'Unable to retrieve your current location.')
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    )
+const detectMapsCurrentLocation = () => {
+  if (!navigator.geolocation) {
+    setMapsRouteError('Geolocation is not supported by this browser.')
+    return
   }
+
+  setMapsGpsLoading(true)
+  setMapsRouteError('')
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        const { latitude, longitude } = position.coords
+
+        const response = await fetch(
+          `/maps/reverse-geocode?latitude=${latitude}&longitude=${longitude}`
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.detail || 'Unable to detect current location.')
+        }
+
+        setMapsOrigin(data.location.formatted_address)
+        setMapsOriginPlaceId('')
+        setMapsOriginCoordinates({ latitude, longitude })
+        setMapsRouteEstimate(null)
+        setMapsTrackingActive(false)
+
+      } catch (error) {
+        setMapsRouteError(error.message)
+      } finally {
+        setMapsGpsLoading(false)
+      }
+    },
+    (error) => {
+      setMapsGpsLoading(false)
+
+      if (error.code === error.PERMISSION_DENIED) {
+        setMapsRouteError(
+          'Location permission denied. Allow location access to use your current position.'
+        )
+      } else if (error.code === error.TIMEOUT) {
+        setMapsRouteError('Location request timed out. Please try again.')
+      } else {
+        setMapsRouteError('Unable to retrieve your current location.')
+      }
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0
+    }
+  )
+}
+
 
   // Start prototype journey
   const handleBookRide = () => {
@@ -1114,9 +1231,16 @@ useEffect(() => {
                 onPlaceSelect={setMapsOriginPlaceId}
                 placeholder="Choose starting point"
               />
-              <button type="button" className="gps-button" onClick={detectMapsCurrentLocation}>
-                📍 Use current location
-              </button>
+              <button
+              type="button"
+              className="gps-button"
+              onClick={detectMapsCurrentLocation}
+              disabled={mapsGpsLoading}
+            >
+              {mapsGpsLoading
+                ? 'Getting your location...'
+                : '📍 Use current location'}
+            </button>
               <div className="location-divider" />
               <LocationField
                 label="To"
