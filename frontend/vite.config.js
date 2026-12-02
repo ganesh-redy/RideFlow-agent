@@ -58,7 +58,10 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    allowedHosts: ['frontend-rido'],
+    allowedHosts: [
+  'frontend-rido',
+  'honor-kit-wishlist-robot.trycloudflare.com',
+],
     proxy: {
       '/rides': {
         target: 'http://backend-rido:8000',
