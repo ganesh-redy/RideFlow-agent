@@ -24,10 +24,10 @@ google-genai
 openai
 
 # PostgreSQL and database migrations
-sqlalchemy
-psycopg[binary]
-alembic
-geoalchemy2
+# sqlalchemy
+# psycopg[binary]
+# alembic
+# geoalchemy2
 
 # Google Maps Platform / HTTP requests
 googlemaps

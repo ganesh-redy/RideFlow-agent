@@ -2,6 +2,7 @@
 from typing import TypedDict, Optional, List, Dict, Any
 from langgraph.graph import StateGraph, START, END
 from langchain_google_genai import GoogleGenerativeAI
+# from langchain.agents import create_agent
 from dotenv import load_dotenv
 import json
 
@@ -15,8 +16,9 @@ from src.services.menu_service import get_food_recommendations
 load_dotenv()
 
 llm = GoogleGenerativeAI(
-    model="gemini-3.5-flash-lite"
+    model="gemini-3.5-flash-lite",
 )
+
 
 
 class FoodAgentState(TypedDict):
