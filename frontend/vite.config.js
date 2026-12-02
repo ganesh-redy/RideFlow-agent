@@ -60,7 +60,7 @@ export default defineConfig({
     port: 5173,
     allowedHosts: [
   'frontend-rido',
-  'latter-myers-striking-protest.trycloudflare.com                                   ',
+  'latter-myers-striking-protest.trycloudflare.com',
 ],
     proxy: {
       '/rides': {
