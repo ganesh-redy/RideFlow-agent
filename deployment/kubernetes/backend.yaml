@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secret
+type: Opaque
+stringData:
+  GOOGLE_API_KEY: "QVEuQWI4Uk42SVNKaHFMMW9PYXNXZ0RXV1c3SEZoMGluTUhEaXVNZXRkZi1Odi16XzlqZVE="
+  MAPS_API_KEY: "QUl6YVN5Q1h5MmI0ZUtEeVRyZzBDSjlPZVhXZ2NjTlg5ZFVObUI4"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-raido
+  labels:
+    app: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend-container
+          image: ganesh6498/backend-raido:1
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: backend-secret
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
