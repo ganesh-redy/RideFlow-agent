@@ -1,58 +1,49 @@
----
-- apiversion: v1
-  kind: Secrets
-  metadata:
-    name: frontend-secrets
-  type: Opaque
-  data:
-    VITE_GOOGLE_MAPS_API_KEY: QUl6YVN5REkteFpoY2pQOUFEeExJTm9Yblc3d25jLUplZnpGUEww
-
-
-
 
 ---
-- apiVersion: apps/v1
-  kind: Deployment
-  metadata:
-    name: frontend-raido
-    labels:
+apiVersion: v1
+kind: Secret
+metadata:
+  name: frontend-secrets
+type: Opaque
+data:
+  VITE_GOOGLE_MAPS_API_KEY: QUl6YVN5REkteFpoY2pQOUFEeExJTm9Yblc3d25jLUplZnpGUEww
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-raido
+  labels:
+    app: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
       app: frontend
-  spec:
-    replicas: 2
-    selector:
-      matchLabels:
+  template:
+    metadata:
+      labels:
         app: frontend
-    template:
-      metadata:
-        labels:
-          app: frontend
-      spec:
-        containers:
-          - name: raido-container
-            image: ganesh6498/raido-frontend:1
-            ports:
-              containerPort: 5713
-            envFrom:
-              secretRef:
-                name: frontend-secrets    
-
-          
-
+    spec:
+      containers:
+        - name: raido-container
+          image: ganesh6498/rido-frontend:2
+          ports:
+            - containerPort: 5173
+          envFrom:
+            - secretRef:
+                name: frontend-secrets
 
 ---
-- apiVersion: v1
-  kind: Service
-  metadata:
-    name: Frontend-service
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+spec:
   type: LoadBalancer
   selector:
     app: frontend
-    ports:
-      protocol: TCP
+  ports:
+    - protocol: TCP
       port: 5173
       targetPort: 5173
-
-
-  
-
-
