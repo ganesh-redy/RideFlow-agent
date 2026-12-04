@@ -3,9 +3,9 @@ kind: Secret
 metadata:
   name: backend-secret
 type: Opaque
-stringData:
-  GOOGLE_API_KEY: "QVEuQWI4Uk42SVNKaHFMMW9PYXNXZ0RXV1c3SEZoMGluTUhEaXVNZXRkZi1Odi16XzlqZVE="
-  MAPS_API_KEY: "QUl6YVN5Q1h5MmI0ZUtEeVRyZzBDSjlPZVhXZ2NjTlg5ZFVObUI4"
+data:
+  GOOGLE_API_KEY: QVEuQWI4Uk42SVNKaHFMMW9PYXNXZ0RXV1c3SEZoMGluTUhEaXVNZXRkZi1Odi16XzlqZVE=
+  MAPS_API_KEY: QUl6YVN5Q1h5MmI0ZUtEeVRyZzBDSjlPZVhXZ2NjTlg5ZFVObUI4
 
 ---
 apiVersion: apps/v1
@@ -15,7 +15,7 @@ metadata:
   labels:
     app: backend
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: backend
@@ -26,7 +26,7 @@ spec:
     spec:
       containers:
         - name: backend-container
-          image: ganesh6498/backend-raido:1
+          image: ganesh6498/rido-backend:1
           ports:
             - containerPort: 8000
           envFrom:
