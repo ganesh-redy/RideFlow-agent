@@ -53,6 +53,34 @@ export default defineConfig({
 
 
 
+// export default defineConfig({
+//   plugins: [react()],
+//   server: {
+//     host: '0.0.0.0',
+//     port: 5173,
+//     allowedHosts: [
+//   'frontend-rido',
+//   'small-jeremy-poor-transactions.trycloudflare.com',
+// ],
+//     proxy: {
+//       '/rides': {
+//         target: 'http://backend-rido:8000',
+//         changeOrigin: true,
+//       },
+//       '/food': {
+//         target: 'http://backend-rido:8000',
+//         changeOrigin: true,
+//       },
+//       '/maps': {
+//         target: 'http://backend-rido:8000',
+//         changeOrigin: true,
+//       },
+//     },
+//   },
+// })
+
+// kubernets
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -60,19 +88,19 @@ export default defineConfig({
     port: 5173,
     allowedHosts: [
   'frontend-rido',
-  'latter-myers-striking-protest.trycloudflare.com',
+  'small-jeremy-poor-transactions.trycloudflare.com',
 ],
     proxy: {
       '/rides': {
-        target: 'http://backend-rido:8000',
+        target: 'http://backend-service:8000',
         changeOrigin: true,
       },
       '/food': {
-        target: 'http://backend-rido:8000',
+        target: 'http://backend-service:8000',
         changeOrigin: true,
       },
       '/maps': {
-        target: 'http://backend-rido:8000',
+        target: 'http://backend-service:8000',
         changeOrigin: true,
       },
     },
