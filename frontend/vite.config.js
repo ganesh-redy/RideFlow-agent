@@ -88,7 +88,7 @@ export default defineConfig({
     port: 5173,
     allowedHosts: [
   'frontend-rido',
-  'ooo-lion-prisoners-remains.trycloudflare.com',
+  'secretary-ballot-sarah-hills.trycloudflare.com',
 ],
     proxy: {
       '/rides': {
